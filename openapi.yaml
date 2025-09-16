@@ -1,0 +1,403 @@
+openapi: 3.0.3
+info:
+  title: Login Authentication Service
+  description: |
+    Complete JWT-based authentication system with httpOnly cookies, following Clean Architecture principles.
+    
+    ## Features
+    - User registration and login
+    - JWT tokens stored in httpOnly cookies
+    - Role-based access control
+    - Password validation and security
+    - Token refresh mechanism
+    
+  version: 1.0.0
+  contact:
+    name: Login Service API
+    email: admin@login.local
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:8080
+    description: Development server
+
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Health check
+      description: Check if the service is running
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: healthy
+                  service:
+                    type: string
+                    example: authentication-service
+
+  /api/v1/auth/register:
+    post:
+      tags:
+        - Authentication
+      summary: User registration
+      description: Register a new user account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: User registered successfully
+          headers:
+            Set-Cookie:
+              description: HttpOnly cookies with access and refresh tokens
+              schema:
+                type: string
+                example: access_token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...; HttpOnly; Path=/; SameSite=Lax
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: User already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/auth/login:
+    post:
+      tags:
+        - Authentication
+      summary: User login
+      description: Authenticate user and receive tokens via httpOnly cookies
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          headers:
+            Set-Cookie:
+              description: HttpOnly cookies with access and refresh tokens
+              schema:
+                type: string
+                example: access_token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...; HttpOnly; Path=/; SameSite=Lax
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/auth/refresh:
+    post:
+      tags:
+        - Authentication
+      summary: Refresh token
+      description: Refresh access token using the refresh token from cookies
+      responses:
+        '200':
+          description: Token refreshed successfully
+          headers:
+            Set-Cookie:
+              description: Updated httpOnly cookies with new tokens
+              schema:
+                type: string
+                example: access_token=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...; HttpOnly; Path=/; SameSite=Lax
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          description: Invalid refresh token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/auth/logout:
+    post:
+      tags:
+        - Authentication
+      summary: User logout
+      description: Logout user and clear authentication cookies
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Logout successful
+          headers:
+            Set-Cookie:
+              description: Cleared authentication cookies
+              schema:
+                type: string
+                example: access_token=; HttpOnly; Path=/; Max-Age=0
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Logout successful
+        '401':
+          description: User not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/auth/profile:
+    get:
+      tags:
+        - User
+      summary: Get user profile
+      description: Get current user's profile information
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Profile retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Profile retrieved successfully
+                  data:
+                    $ref: '#/components/schemas/User'
+        '401':
+          description: User not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/protected/user:
+    get:
+      tags:
+        - Protected
+      summary: Protected user endpoint
+      description: Example protected endpoint for regular users
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: This is a protected user endpoint
+        '401':
+          description: User not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/protected/admin/dashboard:
+    get:
+      tags:
+        - Admin
+      summary: Admin dashboard
+      description: Admin-only endpoint example
+      security:
+        - cookieAuth: []
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: This is an admin-only endpoint
+        '401':
+          description: User not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: access_token
+      description: JWT access token stored in httpOnly cookie
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT access token in Authorization header (fallback)
+
+  schemas:
+    RegisterRequest:
+      type: object
+      required:
+        - username
+        - email
+        - password
+      properties:
+        username:
+          type: string
+          minLength: 3
+          maxLength: 50
+          pattern: ^[a-zA-Z0-9_-]+$
+          example: john_doe
+          description: Username (3-50 characters, alphanumeric, underscore, hyphen only)
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: john.doe@example.com
+          description: Valid email address
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+          example: SecurePass123!
+          description: |
+            Strong password requirements:
+            - 8-128 characters
+            - At least one uppercase letter
+            - At least one lowercase letter
+            - At least one number
+            - At least one special character
+
+    LoginRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          example: john_doe
+          description: Username or email
+        password:
+          type: string
+          example: SecurePass123!
+          description: User's password
+
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 123e4567-e89b-12d3-a456-426614174000
+          description: Unique user identifier
+        username:
+          type: string
+          example: john_doe
+          description: User's username
+        email:
+          type: string
+          format: email
+          example: john.doe@example.com
+          description: User's email address
+        role:
+          type: string
+          enum: [user, admin]
+          example: user
+          description: User's role
+        created_at:
+          type: string
+          format: date-time
+          example: 2025-01-15T10:30:00Z
+          description: Account creation timestamp
+        updated_at:
+          type: string
+          format: date-time
+          example: 2025-01-15T10:30:00Z
+          description: Last update timestamp
+
+    AuthResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: Login successful
+          description: Success message
+        data:
+          type: object
+          properties:
+            user:
+              $ref: '#/components/schemas/User'
+            expires_in:
+              type: integer
+              example: 900
+              description: Access token expiration time in seconds
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+          example: Invalid username or password
+          description: Error message
+        type:
+          type: string
+          example: INVALID_CREDENTIALS
+          description: Error type constant
+      required:
+        - error
+        - type
+
+tags:
+  - name: Health
+    description: Service health endpoints
+  - name: Authentication
+    description: User authentication endpoints
+  - name: User
+    description: User management endpoints
+  - name: Protected
+    description: Protected endpoints requiring authentication
+  - name: Admin
+    description: Admin-only endpoints
